@@ -8,3 +8,5 @@ obj/
 *.sqlite*
 .env*
 artifacts/
+[Dd]ev[Ee]xpress_[Ll]icense.txt
+[Nn]u[Gg]et.[Cc]onfig

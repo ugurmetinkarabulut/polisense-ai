@@ -1,35 +1,32 @@
 # PoliSense AI
 
-Sigorta poliçelerini kaydetme ve yenileme takibini önceliklendirme üzerine ders projesi. Bu ilk commit arayüz değil, daha sonra DevExpress WinForms ekranına bağlanacak çekirdek ve komut satırı demosudur. Bu sürüm bağımsız çalışır. Hedef, ileride yerel tahmin çekirdeğini Insurance Tracker'a bağlayarak yenileme önceliğini orada göstermek. Henüz entegrasyon yapılmadı.
+Müşteri ve sigorta poliçesi takibi üzerine C# dönem projesi. Bitiş tarihi yaklaşan poliçeleri listeler ve küçük bir yerel ML.NET modeliyle takip önceliği gösterir. Bu aşama bağımsız çalışır; Insurance Tracker entegrasyonu sonraya bırakıldı.
 
-## Çalıştırma
+## Hızlı başlangıç
 
-.NET 10 SDK gerekir. İlk paket indirmesi tamamlandıktan sonra eğitim ve tahmin harici bir API kullanmaz.
+.NET 10 SDK gerekir. İlk paket indirmesi tamamlandıktan sonra konsol, veritabanı ve model internet veya API anahtarı gerektirmez.
 
 ```sh
 dotnet restore PoliSense.slnx
 dotnet run --no-restore --project src/PoliSense.Demo
+dotnet run --no-restore --project src/PoliSense.Demo -- --interactive
 ```
 
-Demo iki kurmaca poliçeyi geçici SQLite veritabanına ekler. Kayıt doğrulaması ve tekrarlı poliçe numarasının reddi kontrol edilir. ML.NET modeli geçici diske kaydedilir ve iki tahmin için yeniden yüklenir. Demo güncelleme ve silmeyi de yeni veritabanı oturumunda kontrol eder. Sonunda geçici dosyalar temizlenir.
+Parametresiz komut geçici, kurmaca kayıtlarla otomatik kontrol yapar ve geçici dosyaları temizler. `--interactive` gerçek konsol menüsünü açar. Örneğin önce `2` ile bir örnek müşteri ekle, `5` ile o müşteriye bir poliçe bağla, `7` ile yenileme listesine bak ve `8` ile tahmin al. Çıkıp yeniden açtığında menü kayıtları korur. Uygulama yerel verilerini kullanıcı veri klasöründe `PoliSenseAI/v2` altında tutar; bu klasöre gerçek müşteri bilgisi koyma.
 
-## Akış
+## DevExpress masaüstü
 
-1. `Policy.SetDetails` girişleri doğrular. `PolicyContext` EF Core ile SQLite'a kaydeder.
-2. `RenewalModel.Train` kurmaca 480 kayıtla lojistik regresyon eğitir. Ayrı tohumla üretilen 120 kaydı yalnızca değerlendirmede kullanır ve 14 günlük basit kuralla karşılaştırır.
-3. `RenewalModel.Predict` poliçenin kalan gününü, önceki gecikme sayısını ve iletişim durumunu kullanır. Model bir yenileme sonucu ya da sigorta tavsiyesi vermez. Sentetik verideki başarı, gerçek müşterilerdeki başarıyı göstermez.
+`src/PoliSense.Desktop` içinde XtraForm, GridControl ve DevExpress düzenleyicileriyle yazılmış Windows arayüzü var. Çekirdek çözümden ayrı tutuldu. **Linux üzerinde Windows hedefli derleme denemesi, lisans tanıları DX1000 ve DX1001 nedeniyle geçmedi. Windows üzerinde çalıştırma doğrulanmadı.** Lisanslı kurulum ve ekran testi adımları: [Windows demosu](docs/windows-demo.md).
 
-Kendi başına denemek için `Program.cs` içinde DEMO-002'nin bitiş gününü değiştir ve sonucu gözle. Otomatik kontrolü bozmadan deney yapmak için ayrı bir üçüncü örnek ekleyebilirsin.
+## Çekirdek
 
-## Sonraki adım ve sınırlar
+- **Müşteri ve poliçe:** Bir müşteriye birden fazla poliçe bağlanır. Müşteri/poliçe ekleme, listeleme, düzenleme ve silme ayrı işlemlerdir. Poliçesi olan müşteri silinmez; poliçe numarası benzersizdir. EF Core ve yerel SQLite kullanılır. Önceki prototip kalıcı veri üretmiyordu; bu sürüm ayrı `v2` klasörünü açar, eski dosyayı taşımaya çalışmaz.
+- **Yenileme listesi:** Bugün ve bitiş günü dahil 7/14/30 gün; süresi dolan poliçeler ayrı.
+- **ML.NET:** `RenewalModel.Train` 480 sentetik örnekle lojistik regresyon eğitir. Ayrı 120 örnekle 14 gün kuralına karşı test eder. `Predict` diskteki modeli yükleyip kalan gün, önceki gecikme ve iletişim durumunu kullanır. Eğitim ve tahmin harici servise veri göndermez.
+- **Ölçüm:** Linux x64 ve .NET SDK 10.0.405 ile otomatik kontrollerde doğruluk %80,8, F1 0,848; 14 gün kuralı %69,2. Bu sonuç, kurmaca senaryoyu öğrenme ölçümüdür; gerçek yenilemeleri öngördüğü anlamına gelmez.
 
-- Lisanslı DevExpress WinForms arayüzüne poliçe listesi, düzenleme formu ve tahmin düğmesi bağlamak.
-- Windows'ta lisanslı kurulumla gerçek ekranı ve yeniden başlatma sonrası kalıcılığı doğrulamak.
-- Şimdilik kayıtlar tek tabloda; bağımsız müşteri tablosu, kullanıcı yetkileri ve üretim veritabanı geçişi yok. SQLite sadece yerel başlangıç içindir; varsa onaylı PostgreSQL kapsamının yerine geçmiş sayılmaz.
-- Gerçek poliçe ve müşteri verisi eklemeyin. Bulut dağıtımı, API anahtarı ve gerçek veri bu commit'in kapsamı dışında.
+## Bir dakikada anlatım
 
-AI araç desteği: İlk çatı, demo ve test akışı AI desteğiyle hazırlandı. Teslimden önce kodu ve tasarım kararlarını inceleyip kendi doğrulamanızı ekleyin.
+Form veya menü, müşteri numarası ve poliçe detaylarını `PolicyBook.SavePolicy` metoduna yollar. Metot zorunlu alanları ve müşteri bağlantısını doğrular, EF Core kaydı SQLite'a yazar. Tahmin düğmesi poliçe kaydını alır ve kayıtlı modeli çağırır. Küçük deneme: `Interactive.cs` üzerinden 7 günlük eşiğin tam sınırına örnek poliçe ekleyip 7 ve 14 günlük listeleri kıyasla.
 
-## İlk doğrulama
-
-.NET SDK 10.0.405 ile Linux x64: çözüm 0 uyarı ve 0 hatayla derlendi. Konsol demosu geçti; sentetik testte doğruluk %80,8, F1 0,848 ve 14 gün kuralı %69,2 çıktı. DevExpress/Windows ekranı bu aşamada yok ve doğrulanmadı.
+AI araç desteği: İlk çatı, demo ve test akışı AI desteğiyle hazırlandı. Teslimden önce kodu ve tasarım kararlarını inceleyip kendi doğrulamanı ekle. Bu sürümde çok kullanıcılı erişim, üretim veritabanı, bulut ve Insurance Tracker entegrasyonu yok.

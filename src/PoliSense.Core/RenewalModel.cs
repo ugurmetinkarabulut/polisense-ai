@@ -1,5 +1,6 @@
 using Microsoft.ML;
 using Microsoft.ML.Data;
+using Microsoft.ML.Trainers;
 
 namespace PoliSense.Core;
 
@@ -33,7 +34,8 @@ public static class RenewalModel
                 nameof(RenewalExample.DaysUntilExpiry), nameof(RenewalExample.PreviousDelays),
                 nameof(RenewalExample.NotContacted))
             .Append(ml.Transforms.NormalizeMinMax("Features", "RawFeatures"))
-            .Append(ml.BinaryClassification.Trainers.SdcaLogisticRegression());
+            .Append(ml.BinaryClassification.Trainers.SdcaLogisticRegression(
+                new SdcaLogisticRegressionBinaryTrainer.Options { NumberOfThreads = 1 }));
         var model = pipeline.Fit(data);
         var metrics = ml.BinaryClassification.Evaluate(model.Transform(ml.Data.LoadFromEnumerable(test)));
         ml.Model.Save(model, data.Schema, modelPath);
@@ -41,11 +43,11 @@ public static class RenewalModel
         return new(train.Length, test.Length, metrics.Accuracy, metrics.F1Score, baseline);
     }
 
-    public static RenewalPrediction Predict(string modelPath, Policy policy, DateOnly today)
+    public static RenewalPrediction Predict(string modelPath, PolicyRow policy, DateOnly today)
     {
         var ml = new MLContext();
         var model = ml.Model.Load(modelPath, out _);
-        var engine = ml.Model.CreatePredictionEngine<RenewalExample, RenewalPrediction>(model);
+        using var engine = ml.Model.CreatePredictionEngine<RenewalExample, RenewalPrediction>(model);
         return engine.Predict(new RenewalExample
         {
             DaysUntilExpiry = Math.Clamp(policy.ExpiresOn.DayNumber - today.DayNumber, -15, 60),
