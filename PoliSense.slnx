@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/PoliSense.Core/PoliSense.Core.csproj" />
+  <Project Path="src/PoliSense.Demo/PoliSense.Demo.csproj" />
+</Solution>
