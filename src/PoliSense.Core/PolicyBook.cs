@@ -32,9 +32,20 @@ public sealed class PolicyBook(string databasePath)
     public int SaveCustomer(string fullName, int? id = null)
     {
         using var db = Open();
-        var customer = id is int key ? db.Customers.Find(key) ?? throw Missing("Müşteri") : new Customer();
+        Customer customer;
+        if (id.HasValue)
+        {
+            customer = db.Customers.Find(id.Value) ?? throw Missing("Müşteri");
+        }
+        else
+        {
+            customer = new Customer();
+        }
+
         customer.Rename(fullName);
-        if (id is null) db.Customers.Add(customer);
+        if (!id.HasValue)
+            db.Customers.Add(customer);
+
         db.SaveChanges();
         return customer.Id;
     }
@@ -52,12 +63,29 @@ public sealed class PolicyBook(string databasePath)
     public int SavePolicy(PolicyDraft draft, int? id = null)
     {
         using var db = Open();
-        var policy = id is int key ? db.Policies.Find(key) ?? throw Missing("Poliçe") : new Policy();
+        Policy policy;
+        if (id.HasValue)
+        {
+            policy = db.Policies.Find(id.Value) ?? throw Missing("Poliçe");
+        }
+        else
+        {
+            policy = new Policy();
+        }
+
         policy.SetDetails(draft);
-        if (!db.Customers.Any(c => c.Id == draft.CustomerId)) throw Missing("Müşteri");
-        if (db.Policies.Any(p => p.Number == policy.Number && p.Id != policy.Id))
+        var customerExists = db.Customers.Any(c => c.Id == draft.CustomerId);
+        if (!customerExists)
+            throw Missing("Müşteri");
+
+        // Düzenlemede poliçenin kendi numarası başka bir kayıt sayılmaz.
+        var numberAlreadyUsed = db.Policies.Any(p => p.Number == policy.Number && p.Id != policy.Id);
+        if (numberAlreadyUsed)
             throw new InvalidOperationException("Bu poliçe numarası zaten kayıtlı.");
-        if (id is null) db.Policies.Add(policy);
+
+        if (!id.HasValue)
+            db.Policies.Add(policy);
+
         db.SaveChanges();
         return policy.Id;
     }
@@ -80,9 +108,12 @@ public sealed class PolicyBook(string databasePath)
     public IReadOnlyList<PolicyRow> Upcoming(DateOnly today, int days)
     {
         if (days is not (7 or 14 or 30)) throw new ArgumentException("7, 14 veya 30 gün seçin.");
-        var end = today.AddDays(days);
+        var lastDay = today.AddDays(days);
         using var db = Open();
-        return Rows(db.Policies.AsNoTracking().Where(p => p.ExpiresOn >= today && p.ExpiresOn <= end));
+        // Bugün ve son gün dahil. Bu listeyi model değil, tarih filtresi üretir.
+        var upcomingPolicies = db.Policies.AsNoTracking()
+            .Where(policy => policy.ExpiresOn >= today && policy.ExpiresOn <= lastDay);
+        return Rows(upcomingPolicies);
     }
 
     public IReadOnlyList<PolicyRow> Expired(DateOnly today)
