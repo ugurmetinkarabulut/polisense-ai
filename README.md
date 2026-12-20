@@ -27,6 +27,10 @@ Parametresiz komut geçici, kurmaca kayıtlarla otomatik kontrol yapar ve geçic
 
 ## Bir dakikada anlatım
 
-Form veya menü, müşteri numarası ve poliçe detaylarını `PolicyBook.SavePolicy` metoduna yollar. Metot zorunlu alanları ve müşteri bağlantısını doğrular, EF Core kaydı SQLite'a yazar. Tahmin düğmesi poliçe kaydını alır ve kayıtlı modeli çağırır. Küçük deneme: `Interactive.cs` üzerinden 7 günlük eşiğin tam sınırına örnek poliçe ekleyip 7 ve 14 günlük listeleri kıyasla.
+1. **Kayıt:** Menü veya Windows formu `PolicyBook.SavePolicy` metoduna müşteri ve poliçe bilgilerini verir. Metot tarihleri kontrol eder, müşteriyi bulur, numaranın benzersizliğine bakar ve SQLite’a yazar.
+2. **Yenileme listesi:** `PolicyBook.Upcoming`, bitiş tarihini bugünden itibaren seçilen süreyle karşılaştırır. Bugün ve son gün dahil. Bu kısım yapay zekâ değil.
+3. **Takip önceliği:** `RenewalModel.Train`, 480 kurmaca örnekten lojistik regresyon eğitir, ayrı 120 kurmaca örnekle ölçer ve modeli diske kaydeder. `Predict`, kaydedilmiş modeli açarak kalan gün, önceki gecikme ve iletişim durumundan **öncelikli / rutin** sonucunu verir. Gerçek satış veya yenileme ihtimali hesaplamaz.
+
+**Canlı prova:** Kurmaca bir müşteri ekle, bitişi 7 gün sonra olan poliçeyi kaydet ve 7 günlük listede göster. Bitişi 8 gün sonraya al: 7 günlük listeden çıkar, 14 günlük listede kalır. Son olarak aynı poliçede öncelik tahminini aç ve bunun tarih listesinden ayrı olduğunu anlat.
 
 AI araç desteği: İlk çatı, demo ve test akışı AI desteğiyle hazırlandı. Teslimden önce kodu ve tasarım kararlarını inceleyip kendi doğrulamanı ekle. Bu sürümde çok kullanıcılı erişim, üretim veritabanı, bulut ve Insurance Tracker entegrasyonu yok.
