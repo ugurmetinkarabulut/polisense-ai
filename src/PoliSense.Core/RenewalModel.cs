@@ -24,23 +24,38 @@ public record TrainingReport(int TrainCount, int TestCount, double Accuracy, dou
 
 public static class RenewalModel
 {
+    private const int TrainingExampleCount = 480;
+    private const int TestExampleCount = 120;
+    private const int DateRuleDays = 14;
+    private const int MaxPreviousDelays = 5;
+    private const int MinDays = -15;
+    private const int MaxDays = 60;
+
     public static TrainingReport Train(string modelPath)
     {
         var ml = new MLContext(seed: 42);
-        var train = SyntheticExamples(count: 480, seed: 42);
-        var test = SyntheticExamples(count: 120, seed: 127);
-        var data = ml.Data.LoadFromEnumerable(train);
+        var train = SyntheticExamples(count: TrainingExampleCount, seed: 42);
+        var test = SyntheticExamples(count: TestExampleCount, seed: 127);
+        var trainingData = ml.Data.LoadFromEnumerable(train);
+        var testData = ml.Data.LoadFromEnumerable(test);
+
+        // Üç girdi sütununu birleştir, aynı ölçeğe getir ve ikili sınıflandırıcıyı eğit.
         var pipeline = ml.Transforms.Concatenate("RawFeatures",
                 nameof(RenewalExample.DaysUntilExpiry), nameof(RenewalExample.PreviousDelays),
                 nameof(RenewalExample.NotContacted))
             .Append(ml.Transforms.NormalizeMinMax("Features", "RawFeatures"))
             .Append(ml.BinaryClassification.Trainers.SdcaLogisticRegression(
                 new SdcaLogisticRegressionBinaryTrainer.Options { NumberOfThreads = 1 }));
-        var model = pipeline.Fit(data);
-        var metrics = ml.BinaryClassification.Evaluate(model.Transform(ml.Data.LoadFromEnumerable(test)));
-        ml.Model.Save(model, data.Schema, modelPath);
-        var baseline = test.Count(row => (row.DaysUntilExpiry <= 14) == row.Label) / (double)test.Length;
-        return new(train.Length, test.Length, metrics.Accuracy, metrics.F1Score, baseline);
+        var model = pipeline.Fit(trainingData);
+
+        // Modelin daha önce görmediği örneklerde hem tahmini hem 14 gün kuralını ölç.
+        var predictions = model.Transform(testData);
+        var metrics = ml.BinaryClassification.Evaluate(predictions);
+        var correctDateRuleCount = test.Count(row => (row.DaysUntilExpiry <= DateRuleDays) == row.Label);
+        var dateRuleAccuracy = (double)correctDateRuleCount / test.Length;
+
+        ml.Model.Save(model, trainingData.Schema, modelPath);
+        return new TrainingReport(train.Length, test.Length, metrics.Accuracy, metrics.F1Score, dateRuleAccuracy);
     }
 
     public static RenewalPrediction Predict(string modelPath, PolicyRow policy, DateOnly today)
@@ -48,30 +63,37 @@ public static class RenewalModel
         var ml = new MLContext();
         var model = ml.Model.Load(modelPath, out _);
         using var engine = ml.Model.CreatePredictionEngine<RenewalExample, RenewalPrediction>(model);
-        return engine.Predict(new RenewalExample
+        // Tahmin sırasında tekrar eğitim yapılmaz. Sadece üç girdi modele verilir.
+        var daysUntilExpiry = policy.ExpiresOn.DayNumber - today.DayNumber;
+        var input = new RenewalExample
         {
-            DaysUntilExpiry = Math.Clamp(policy.ExpiresOn.DayNumber - today.DayNumber, -15, 60),
-            PreviousDelays = Math.Min(policy.PreviousRenewalDelays, 5),
+            DaysUntilExpiry = Math.Clamp(daysUntilExpiry, MinDays, MaxDays),
+            PreviousDelays = Math.Min(policy.PreviousRenewalDelays, MaxPreviousDelays),
             NotContacted = policy.Contacted ? 0 : 1
-        });
+        };
+        return engine.Predict(input);
     }
 
     private static RenewalExample[] SyntheticExamples(int count, int seed)
     {
         var random = new Random(seed);
-        return Enumerable.Range(0, count).Select(_ =>
+        var examples = new RenewalExample[count];
+
+        for (var i = 0; i < count; i++)
         {
-            var days = random.Next(-15, 61);
-            var delays = random.Next(0, 6);
+            var days = random.Next(MinDays, MaxDays + 1);
+            var delays = random.Next(0, MaxPreviousDelays + 1);
             var notContacted = random.Next(0, 2);
             // Etiket, gerçek bir yenileme sonucu değil, kurmaca bir takip senaryosudur.
             var score = 0.9 - 0.075 * days + 0.55 * delays + 0.8 * notContacted;
             var probability = 1 / (1 + Math.Exp(-score));
-            return new RenewalExample
+            examples[i] = new RenewalExample
             {
                 DaysUntilExpiry = days, PreviousDelays = delays, NotContacted = notContacted,
                 Label = random.NextDouble() < probability
             };
-        }).ToArray();
+        }
+
+        return examples;
     }
 }
