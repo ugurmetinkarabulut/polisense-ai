@@ -16,7 +16,16 @@ Parametresiz komut geçici, kurmaca kayıtlarla otomatik kontrol yapar ve geçic
 
 ## DevExpress masaüstü
 
-`src/PoliSense.Desktop` içinde XtraForm, GridControl ve DevExpress düzenleyicileriyle yazılmış Windows arayüzü var. Çekirdek çözümden ayrı tutuldu. **Linux üzerinde Windows hedefli derleme denemesi, lisans tanıları DX1000 ve DX1001 nedeniyle geçmedi. Windows üzerinde çalıştırma doğrulanmadı.** Lisanslı kurulum ve ekran testi adımları: [Windows demosu](docs/windows-demo.md).
+`src/PoliSense.Desktop` içinde XtraForm, GridControl ve DevExpress düzenleyicileriyle yazılmış Windows arayüzü var. Çekirdek çözümden ayrı tutuldu. Linux üzerinde Windows hedefli derleme denemesi, lisans tanıları DX1000 ve DX1001 nedeniyle geçmedi. **26 Aralık 2026'da Windows 11 üzerinde DevExpress 26.2.3 değerlendirme sürümüyle yerel derleme ve temel arayüz demosu doğrulandı:** 0 derleme hatası, 1 DX1000 lisans uyarısı. Örnek müşteri ve poliçe ekleme, listeleme ve modelden takip önceliği alma başarılı.
+
+Uygun DevExpress lisansı bulunan Windows ortamında:
+
+```powershell
+dotnet build src/PoliSense.Desktop/PoliSense.Desktop.csproj -p:DevExpressVersion=26.2.3
+dotnet run --project src/PoliSense.Desktop -p:DevExpressVersion=26.2.3
+```
+
+Değerlendirme lisansının yeniden dağıtım sınırı nedeniyle bu repo yalnızca kaynak kodunu içerir; DevExpress lisansı, paketleri veya derlenmiş uygulama paylaşılmaz. Ders teslimindeki lisans koşulları ayrıca doğrulanmalıdır. [Windows demosu](docs/windows-demo.md).
 
 ## Çekirdek
 
